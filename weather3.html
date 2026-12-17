@@ -1,0 +1,913 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>気流と雲の動き｜AR理科教材②</title>
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",Meiryo,sans-serif;color:#f5fbff;color-scheme:dark;--ink:#0a2030;--blue:#55d8fa;--glass:rgba(10,28,44,.92)}
+*{box-sizing:border-box}
+html,body{position:fixed;inset:0;margin:0;overflow:hidden}html{background:#132d42}body{background:transparent}
+button,input{font:inherit}
+button{cursor:pointer;color:inherit;background:#203d50;border:1px solid #466477;border-radius:11px;min-height:42px;padding:8px 13px;font-size:14px;font-weight:700;touch-action:manipulation}
+button:active{transform:scale(.98)}
+button[aria-pressed=true]{background:#b9f2ff;border-color:#b9f2ff;color:#0b3443}
+button:focus-visible,input:focus-visible{outline:3px solid #fee28a;outline-offset:2px}
+#arScene{position:absolute;inset:0;z-index:0}
+header{position:fixed;z-index:10;top:0;left:0;right:0;padding:calc(12px + env(safe-area-inset-top)) 12px 10px;display:flex;align-items:center;gap:9px;justify-content:space-between;background:linear-gradient(180deg,rgba(5,22,37,.9),rgba(5,22,37,.6),transparent);pointer-events:none}
+header h1{font-size:clamp(16px,3.7vw,24px);margin:0;font-weight:800;line-height:1.2}
+header span{font-size:11px;font-weight:600;color:#dbedf5}
+#status{background:#203e51;border:1px solid #607e8e;border-radius:999px;padding:7px 10px;white-space:nowrap;font-size:11px;line-height:1.1;color:#fff;max-width:47vw;overflow:hidden;text-overflow:ellipsis}
+#status.ok{background:#174e3b;border-color:#60bd99;color:#d8ffed}
+#status.error{background:#7a3342;border-color:#f6a3aa}
+#hint{position:fixed;z-index:9;top:calc(67px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(88vw,420px);text-align:center;padding:8px 12px;background:rgba(6,26,40,.88);border-radius:12px;font-size:13px;line-height:1.5;pointer-events:none}
+[hidden]{display:none!important}
+#panel{position:fixed;z-index:12;bottom:calc(9px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(calc(100vw - 18px),560px);background:var(--glass);border:1px solid rgba(164,210,233,.35);border-radius:19px;box-shadow:0 8px 30px #0007;overflow:hidden;max-height:63vh;overflow-y:auto;overscroll-behavior:contain}
+.panel-top{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:10px 12px 8px}
+.mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:3px 0 10px}
+.mode-switch button{border-radius:9px;min-height:38px;font-size:13px}
+.flow-card{background:#163747;border:1px solid #507789;border-radius:14px;padding:10px;margin:0 0 10px}
+.flow-card h2{font-size:14px;margin:0 0 7px;color:#dbf8ff}
+.flow-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.flow-grid button{min-height:40px;font-size:13px;padding:7px 4px}
+.flow-card p{color:#d1e5ef;font-size:12px;line-height:1.45;margin:8px 0}
+.flow-card .flow-direction{width:100%;font-size:12px;min-height:35px;margin:3px 0 8px}
+.flow-card .actions{margin-top:2px}
+.wind-info{padding:8px 9px;border-radius:8px;background:#0d2a3b;font-size:12px;line-height:1.5;color:#d7eff7;margin:6px 0}
+.wind-info strong{font-size:14px}
+#airStats{grid-template-columns:repeat(3,minmax(0,1fr))}
+#airStats .stat{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:7px 8px}
+#airStats .stat b{font-size:17px;white-space:nowrap}
+#airStats .stat label{font-size:10px}
+.weather-card{background:#163747;border:1px solid #507789;border-radius:14px;padding:10px;margin:0 0 10px}
+.weather-heading{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.weather-heading strong{font-size:16px;line-height:1.4}
+.weather-heading button{min-height:30px;padding:4px 8px;font-size:11px;white-space:nowrap}
+.weather-data{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:9px 0 6px}
+.weather-data>div{background:#0c2637;border-radius:9px;padding:7px 9px}
+.weather-data span{display:block;font-size:11px;color:#b7d4e1}
+.weather-data strong{font-size:26px;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+#weatherStatus,#weatherSource{line-height:1.45;margin:4px 0;font-size:11px;color:#c0dce8}
+#weatherStatus[data-error=true]{color:#ffbec1}
+#weatherSource{color:#9bd7c6}
+#weatherSource a,.weather-credit a{color:#9fdef5}
+.weather-forecast{padding:9px;background:#1e4353;border-radius:10px;display:grid;grid-template-columns:1fr auto;gap:3px 8px;margin:7px 0}
+.weather-forecast .small{font-size:11px;color:#bad3df}
+.weather-forecast strong{font-size:18px}
+#forecastDetail{grid-column:1/-1;font-size:11px;color:#dfedf3;line-height:1.5}
+.weather-button{width:100%;margin:5px 0 3px;background:#b9f2ff;color:#0b3443;border-color:#b9f2ff}
+.place-box{margin-top:9px;border-top:1px solid #3e6477}
+.place-box summary{padding:8px 0 3px;font-size:13px;font-weight:700;cursor:pointer}
+.place-buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:7px 0}
+.place-buttons button{min-height:36px;font-size:12px;padding:5px}
+.search-row{display:flex;gap:6px;margin:7px 0}
+.search-row input{min-width:0;flex:1;background:#0a2839;border:1px solid #567f91;border-radius:8px;color:white;font-size:16px;padding:8px}
+.search-row button{min-height:36px;white-space:nowrap}
+#searchResults{display:grid;gap:4px}
+#searchResults button{text-align:left;min-height:36px;font-size:12px;padding:7px}
+#searchMessage,.weather-credit{font-size:10px;line-height:1.5;color:#b5d4e2;margin:6px 0}
+#livePrediction{margin:6px 0 0;font-size:12px;color:#ffe4a0;line-height:1.45}
+#simulationControls .actions{margin-bottom:8px}
+.nav-back{color:#a9dfe9;font-size:11px}
+#stage{font-size:16px;font-weight:800;line-height:1.3}
+#compactConditions{display:block;font-size:11px;line-height:1.5;color:#b9d5e2;margin-top:4px;font-variant-numeric:tabular-nums}
+.conditions{padding:0 10px;border:1px solid #557c91;background:#183747;border-radius:12px;margin:7px 0 8px}
+.conditions summary{padding:10px 0;font-size:13px;font-weight:800;cursor:pointer;list-style-position:inside;color:#dbf8ff}
+.conditions summary span{float:right;color:#b7d6e4;font-size:11px;font-weight:600}
+.conditions[open] summary{border-bottom:1px solid #426173}
+.condition-body{padding:8px 0 5px}
+.control-label{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:12px;margin-bottom:2px;color:#d7ecf5}
+.number-control{display:flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}
+.number-control input{width:68px;min-height:32px;padding:4px 5px;border:1px solid #547b8d;border-radius:7px;background:#0e2838;color:#f1fbff;text-align:right;font-size:16px}
+.condition-range{display:block;width:100%;height:25px;accent-color:#6fdaf6;margin:0 0 5px}
+.range-minmax{display:flex;justify-content:space-between;color:#b7d2e0;font-size:10px;margin:-4px 3px 5px}
+.condition-readout{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:7px 0}
+.condition-readout div{border-radius:8px;padding:6px 7px;background:#0e2838;color:#b9d5e2;font-size:11px;line-height:1.5}
+.condition-readout strong{display:block;color:#f1f9ff;font-size:17px;font-variant-numeric:tabular-nums}
+.condition-result{font-size:12px;line-height:1.45;color:#fbe0a0;margin:6px 0}
+button:disabled{opacity:.38;cursor:not-allowed}
+.note a{color:#91e3f7;text-decoration:underline}
+
+#togglePanel{font-size:12px;min-height:30px;padding:5px 9px;flex-shrink:0}
+#details{padding:0 12px 11px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 8px}
+.stat{border-radius:11px;background:#1c394b;padding:7px 10px;display:flex;justify-content:space-between;align-items:center;gap:4px}
+.stat label{font-size:11px;color:#c7dce6}
+.stat b{font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#explanation{font-size:13px;line-height:1.55;min-height:2.9em;margin:0 0 6px;color:#e8f8ff}
+.legend{display:flex;flex-wrap:wrap;gap:8px 12px;font-size:11px;color:#dbeaf2;margin:6px 0 9px}
+.dot{width:10px;height:10px;border-radius:100%;display:inline-block;vertical-align:-1px;margin-right:4px}
+.vapor{background:#20c7ff}.water{background:#e7f8ff;border:1px solid #91dafa}.air{border:1px dashed #d2efec}
+.progress{width:100%;accent-color:#6fdaf6;margin:0;display:block;height:27px;touch-action:pan-y}
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin:0 0 9px}
+.steps button{min-height:27px;font-size:10px;line-height:1.25;padding:4px 2px;border-radius:7px;background:transparent;border-color:#426173}
+.steps button.current{color:#082b38;background:#6ddcf8;border-color:#6ddcf8}
+.actions{display:grid;grid-template-columns:1.05fr 1.65fr 1fr;gap:6px}
+#play{color:#0c3342;background:#b9f2ff;border-color:#b9f2ff}
+.secondary{display:grid;grid-template-columns:1fr 1fr;gap:7px;align-items:center;margin-top:8px}
+.size{grid-column:1/-1;display:flex;align-items:center;gap:5px;font-size:12px}
+.size input{width:100%;min-width:25px;accent-color:#6fdaf6}
+.size output{white-space:nowrap;font-variant-numeric:tabular-nums}
+#orientation,#speed,#rotateModel,#rulerToggle{font-size:12px;min-height:34px;padding:5px 8px}
+.note{font-size:10px;color:#b6d0df;line-height:1.5;margin:8px 0 0}
+#compactControls{display:none;gap:6px;padding:0 12px 9px}
+#compactControls button{flex:1;min-height:34px;font-size:12px}
+#panel.collapsed #details{display:none}
+#panel.collapsed #compactControls{display:flex}
+@media (orientation:landscape) and (max-height:600px){
+ #panel{left:auto;right:10px;transform:none;width:min(43vw,480px);bottom:8px;max-height:calc(100vh - 70px)}
+ #hint{top:65px;left:8px;transform:none;width:min(48vw,330px)}
+}
+</style>
+<script>
+/* 雲の生成を表す学習用モデル。実際の大きさ・間隔・時間は縮尺通りではありません。 */
+const DURATION=24, MAX_HEIGHT=2000;
+// 目盛り・凝結の輪・空気の中心をすべて同じ高度座標で表示する。
+// 0 m は地表付近の空気の中心（模型の土台より少し上）を基準とする。
+const GROUND_AIR_Y=.23, HEIGHT_SPAN=.98;
+function yForHeight(height){return GROUND_AIR_Y+HEIGHT_SPAN*clamp(height/MAX_HEIGHT,0,1);}
+const stages=[
+ {name:'水蒸気を含む空気',description:'地面付近の空気には、目に見えない水蒸気が含まれている。'},
+ {name:'空気が上昇する',description:'水蒸気を含む空気のかたまりが、上昇気流によって持ち上げられる。'},
+ {name:'膨張して冷える',description:'上空ほど気圧が低いため空気は膨張し、温度が下がる。空気が飽和に近づいていく。'},
+ {name:'露点に達して凝結',description:'空気が飽和し、さらに上昇して冷えると、水蒸気の一部がちりなどを核に凝結して水滴になる。'},
+ {name:'雲ができる',description:'多数の小さな水滴が光を散乱して白く見える。これが雲。雲の中にも水蒸気は残っている。'}
+];
+const state={t:0,playing:false,speed:1,vapor:new URLSearchParams(location.search).get('vapor')!=='off',tracked:false,scale:0.60,flat:false,angle:90,groundTemp:25,groundRH:70,ruler:true,mode:"live",liveReady:false,forecastView:false,forecastCode:null,scenario:"mountain",flowDir:1};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const mix=(a,b,p)=>a+(b-a)*p;
+const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
+// マグヌス式（水面基準、WMOの係数）による地表付近の露点。
+function dewPoint(temp,rh){
+ if(rh>=100)return temp;
+ const g=Math.log(rh/100)+(17.62*temp)/(243.12+temp);
+ return 243.12*g/(17.62-g);
+}
+function saturationPressure(temp){return 6.112*Math.exp(17.62*temp/(243.12+temp));}
+function conditions(){
+ const temp=state.groundTemp,rh=state.groundRH,dew=dewPoint(temp,rh);
+ // 上昇中の気温は約1℃/100m、露点は約0.2℃/100m低下。
+ // 飽和までの高度 = (地表の気温−露点) / 0.008 ℃/m。
+ const cloudBase=125*Math.max(0,temp-dew);
+ const vaporPressure=saturationPressure(temp)*rh/100;
+ const vaporAmount=216.7*vaporPressure/(temp+273.15);
+ return {temp,rh,dew,cloudBase,vaporAmount};
+}
+// 左右の気流と高度を決める模式経路。実際の風速・上昇速度を予測するものではない。
+const flowScenarios={
+ horizontal:{label:'水平気流',hint:'風が地面に沿って水蒸気を運ぶ。温度・高さは変わらないと仮定。',steps:['出発','前半','中間','後半','到着']},
+ rising:{label:'上昇気流',hint:'空気が風で運ばれながら上昇し、膨張・冷却する。',steps:['地表','上昇初期','中間','上昇後半','上空']},
+ mountain:{label:'山越えの風',hint:'風上で上昇し、山頂を越えると風下で下降する。',steps:['出発','風上','山頂','風下','到着']},
+ sinking:{label:'下降気流',hint:'一度2,000 mまで上昇した同じ空気が、上空から下降する実験。',steps:['上空','下降初期','中間','下降後半','地表']}
+};
+function flowPoint(scenario,p,dir=1){
+ p=clamp(p,0,1);
+ let h=0;
+ if(scenario==='rising')h=MAX_HEIGHT*p;
+ else if(scenario==='mountain')h=MAX_HEIGHT*(1-Math.abs(2*p-1));
+ else if(scenario==='sinking')h=MAX_HEIGHT*(1-p);
+ return {x:dir*(-.95+1.9*p),height:h,p};
+}
+function progressAt(t){return clamp((t-3)/(DURATION-3),0,1);}
+function observationTime(index){return index===0?0:index===4?DURATION:3+(DURATION-3)*index/4;}
+function thermoAt(height,c=conditions()){
+ const dryHeight=Math.min(height,c.cloudBase),above=Math.max(0,height-c.cloudBase);
+ // 可逆的な簡略モデル。凝結水が空気とともに動く（降水・混合なし）。
+ const temp=c.temp-.01*dryHeight-.006*above;
+ const dew=height<c.cloudBase?c.dew-.002*height:temp;
+ const rh=height>=c.cloudBase?100:clamp(100*saturationPressure(dew)/saturationPressure(temp),0,100);
+ const condense=above>0?0.06+.94*smooth(above/550):0;
+ const cloudGrowth=smooth((above-40)/430);
+ return {temp,dew,rh,saturated:height>=c.cloudBase,condense,cloudGrowth,above};
+}
+function valuesAt(t,c=conditions(),scenario=state.scenario,dir=state.flowDir){
+ t=clamp(t,0,DURATION);
+ const progress=progressAt(t),f=flowPoint(scenario,progress,dir),height=f.height;
+ const descending=scenario==='sinking'||(scenario==='mountain'&&progress>.5);
+ return {height,x:f.x,p:progress,stage:t>=DURATION?4:Math.min(3,Math.floor(progress*4+.06)),rise:height/MAX_HEIGHT,c,scenario,descending,...thermoAt(height,c)};
+}
+function stageInfo(v,t){
+ if(t<3){
+  if(v.scenario==='sinking')return {name:'上空から出発',description:'地表で設定した空気が一度2,000 mまで上昇したと仮定して、今度は下降を観察する。'};
+  return {name:'水蒸気を含む空気',description:'水蒸気は見えない気体。風によって空気といっしょに移動する。'};
+ }
+ if(v.scenario==='horizontal')return {name:'水平に移動する',description:'水蒸気は横方向にも運ばれる。この実験では高さ・温度が変わらないため、新しい凝結は起こらない。'};
+ if(v.descending){
+  if(v.c.cloudBase>=MAX_HEIGHT)return {name:'下降して暖まる',description:'この条件では上空でも水滴がほとんどできない。下降すると気圧が高くなり、空気が圧縮され温度が上がる。'};
+  if(v.saturated&&v.height>v.c.cloudBase)return {name:'下降して雲が薄くなる',description:'下降すると空気は圧縮され暖まる。凝結した水滴は蒸発し、雲は次第に薄くなる。'};
+  return {name:'下降して水滴が蒸発',description:'空気がさらに暖まると湿度が下がり、水滴が蒸発して水蒸気に戻る。この模型では雲が消える。'};
+ }
+ if(v.scenario==='mountain'&&Math.abs(v.p-.5)<.018)return {name:'山頂付近を通過',description:v.saturated?'風上で冷えて飽和し、水滴ができる条件。これから風下へ下降する。':'山頂まで上昇しても飽和していない。湿度を変えて比べよう。'};
+ if(v.saturated&&v.height>v.c.cloudBase)return {name:'上昇して雲ができる',description:'空気が膨張して冷え、露点に達した後、水蒸気の一部が凝結する。水滴が増えて雲になる。'};
+ if(v.saturated)return {name:'飽和して凝結が始まる条件',description:'気温が露点に達した。さらに冷えると水滴ができ始める。'};
+ if(t>=DURATION)return {name:'上空でも雲ができない',description:'2,000 mまで上昇しても飽和しなかった。湿度を高くして比べよう。'};
+ return {name:v.scenario==='mountain'?'風上で上昇して冷える':'上昇して膨張・冷却',description:'高い場所ほど気圧が低い。上昇する空気は膨張して温度が下がり、飽和に近づく。'};
+}
+function describeWeather(code){
+ if(code===0)return {kind:'clear',label:'快晴'};
+ if(code===1)return {kind:'partly',label:'晴れ'};
+ if(code===2)return {kind:'partly',label:'晴れ・一部くもり'};
+ if(code===3)return {kind:'cloudy',label:'くもり'};
+ if([45,48].includes(code))return {kind:'fog',label:'霧'};
+ if([51,53,55,56,57].includes(code))return {kind:'rain',label:'霧雨'};
+ if([61,63,65,66,67,80,81,82].includes(code))return {kind:'rain',label:[65,67,82].includes(code)?'強い雨':'雨'};
+ if([71,73,75,77,85,86].includes(code))return {kind:'snow',label:'雪'};
+ if([95,96,97,99].includes(code))return {kind:'thunder',label:'雷雨'};
+ return {kind:null,label:'予報未取得'};
+}
+// 白い雲は水滴の集まりの模式表示。実際の雲の光学的な厚さを計算するものではない。
+function renderCloudPuffs(puffs,growth,cx,cy,time){
+ for(const p of puffs){
+  const show=clamp((growth-p.reveal)/(1-p.reveal),0,1);
+  p.sprite.visible=show>0.001;
+  p.sprite.material.opacity=show*.72;
+  const wobble=Math.cos(time*.9+p.phase)*.014;
+  p.sprite.position.set(cx+p.x*(.68+.26*show)+wobble,cy+p.y*.90,p.z);
+  p.sprite.scale.setScalar(p.sz*(.50+.39*show));
+ }
+}
+function seeded(seed){return ()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296;};}
+// カメラの方向を向く、読みやすい背景付きの高度ラベル。
+function rulerLabel(T,text){
+ const canvas=document.createElement('canvas');
+ canvas.width=384;canvas.height=112;
+ const ctx=canvas.getContext('2d');
+ const w=canvas.width,h=canvas.height,r=19;
+ ctx.beginPath();ctx.moveTo(r,0);ctx.lineTo(w-r,0);ctx.quadraticCurveTo(w,0,w,r);ctx.lineTo(w,h-r);
+ ctx.quadraticCurveTo(w,h,w-r,h);ctx.lineTo(r,h);ctx.quadraticCurveTo(0,h,0,h-r);ctx.lineTo(0,r);ctx.quadraticCurveTo(0,0,r,0);ctx.closePath();
+ ctx.fillStyle='rgba(12,34,48,0.92)';ctx.fill();
+ ctx.strokeStyle='rgba(224,246,255,0.85)';ctx.lineWidth=5;ctx.stroke();
+ ctx.font='bold 62px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#ffffff';
+ ctx.fillText(text,w/2,h/2+2,w-30);
+ const texture=new T.CanvasTexture(canvas);
+ if(texture.colorSpace!==undefined&&T.SRGBColorSpace)texture.colorSpace=T.SRGBColorSpace;
+ const sprite=new T.Sprite(new T.SpriteMaterial({map:texture,transparent:true,depthWrite:false,depthTest:false}));
+ sprite.scale.set(.37,.108,1);sprite.renderOrder=30;
+ return sprite;
+}
+let updateUI=()=>{};
+if(window.AFRAME){
+AFRAME.registerComponent('cloud-model',{
+ init:function(){
+  const T=AFRAME.THREE,root=this.el.object3D;
+  this.T=T;
+  const alignment=this.alignment=new T.Group();root.add(alignment);
+  const model=this.model=new T.Group();alignment.add(model);
+  const process=this.process=new T.Group();model.add(process);
+  this.tmp=new T.Object3D();
+  // 地形と気流の進む道筋。気流に沿って複数の空気粒子が移動する。
+  const ground=new T.Mesh(new T.BoxGeometry(2.58,.045,1.0),new T.MeshStandardMaterial({color:0x316d5b,roughness:.93,metalness:0}));
+  ground.position.y=-.025;process.add(ground);
+  const groundTop=new T.Mesh(new T.BoxGeometry(2.52,.009,.94),new T.MeshStandardMaterial({color:0x487c61,roughness:1}));
+  groundTop.position.y=.002;process.add(groundTop);
+  this.mountainGroup=new T.Group();process.add(this.mountainGroup);
+  const mountain=new T.Mesh(new T.ConeGeometry(.82,.95,10),new T.MeshStandardMaterial({color:0x5a7953,roughness:1,flatShading:true}));
+  mountain.position.y=.475;mountain.scale.z=.61;this.mountainGroup.add(mountain);
+  const summit=new T.Mesh(new T.ConeGeometry(.23,.27,10),new T.MeshStandardMaterial({color:0xb5b8a0,roughness:1,flatShading:true}));
+  summit.position.y=.815;summit.scale.z=.61;this.mountainGroup.add(summit);
+  this.upwindLabel=rulerLabel(T,'風上');this.downwindLabel=rulerLabel(T,'風下');
+  this.upwindLabel.scale.set(.37,.108,1);this.downwindLabel.scale.set(.37,.108,1);process.add(this.upwindLabel,this.downwindLabel);
+  this.flowGuides={};
+  const guideMat=new T.MeshBasicMaterial({color:0x6be9f1,transparent:true,opacity:.7,depthWrite:false});
+  for(const scenario of Object.keys(flowScenarios))for(const dir of [1,-1]){
+   const guide=new T.Group();process.add(guide);guide.visible=false;this.flowGuides[scenario+dir]=guide;
+   // 少し奥に描いて粒子と重ねず、方向矢印を道筋上に配置する。
+   const points=Array.from({length:25},(_,i)=>{const f=flowPoint(scenario,i/24,dir);return new T.Vector3(f.x,yForHeight(f.height),-.18);});
+   for(let i=0;i<points.length-1;i++){
+    const a=points[i],b=points[i+1],dx=b.x-a.x,dy=b.y-a.y;
+    const segment=new T.Mesh(new T.BoxGeometry(.013,Math.hypot(dx,dy)+.003,.013),guideMat);
+    segment.position.set((a.x+b.x)/2,(a.y+b.y)/2,-.18);segment.rotation.z=-Math.atan2(dx,dy);guide.add(segment);
+   }
+   for(const f of [.11,.29,.47,.65,.83]){
+    const a=flowPoint(scenario,f,dir),b=flowPoint(scenario,f+.07,dir),dx=b.x-a.x,dy=yForHeight(b.height)-yForHeight(a.height),l=Math.hypot(dx,dy)||1;
+    const arrow=new T.ArrowHelper(new T.Vector3(dx/l,dy/l,0),new T.Vector3(a.x,yForHeight(a.height),-.18),.16,0x76f3ff,.065,.055);guide.add(arrow);
+   }
+  }
+  // 黄色は凝結開始高度。物理的な障壁ではない。
+  this.level=new T.Mesh(new T.BoxGeometry(2.55,.013,.013),new T.MeshBasicMaterial({color:0xfad381,transparent:true,opacity:.8,depthWrite:false}));
+  this.level.position.z=-.38;process.add(this.level);
+  // 地表から2,000 mまでの立体的な高さの目盛り。模型の右側に置く。
+  const ruler=this.ruler=new T.Group();process.add(ruler);
+  const ax=1.36,az=.025;
+  const rulerMat=new T.MeshBasicMaterial({color:0xe6f6ff});
+  const axis=new T.Mesh(new T.BoxGeometry(.015,HEIGHT_SPAN+.03,.015),rulerMat);
+  axis.position.set(ax,(yForHeight(0)+yForHeight(MAX_HEIGHT))/2,az);ruler.add(axis);
+  for(let h=0;h<=MAX_HEIGHT;h+=250){
+   const major=h%500===0,len=major?.115:.063;
+   const tick=new T.Mesh(new T.BoxGeometry(len,major?.014:.010,.018),rulerMat);
+   tick.position.set(ax+len/2,yForHeight(h),az);ruler.add(tick);
+   if(major){
+    const label=rulerLabel(T,h.toLocaleString('ja-JP')+' m');
+    label.position.set(ax+.31,yForHeight(h),az+.02);ruler.add(label);
+   }
+  }
+  // 空気の現在高度を示す水色の指針（軸の左側）。
+  this.heightPointer=new T.Group();ruler.add(this.heightPointer);
+  const pointerMat=new T.MeshBasicMaterial({color:0x50efff,depthTest:false});
+  const pointerLine=new T.Mesh(new T.BoxGeometry(.14,.018,.018),pointerMat);
+  pointerLine.position.set(-.13,0,az+.04);pointerLine.renderOrder=25;this.heightPointer.add(pointerLine);
+  const pointerHead=new T.Mesh(new T.ConeGeometry(.04,.09,12),pointerMat);
+  pointerHead.rotation.z=-Math.PI/2;pointerHead.position.set(-.035,0,az+.04);pointerHead.renderOrder=25;this.heightPointer.add(pointerHead);
+  // 凝結開始の高度を示す黄色いひし形（指針とは別の位置）。
+  this.cloudBaseMark=new T.Mesh(new T.BoxGeometry(.055,.055,.022),new T.MeshBasicMaterial({color:0xffd05d,depthTest:false}));
+  this.cloudBaseMark.rotation.z=Math.PI/4;this.cloudBaseMark.renderOrder=26;
+  this.cloudBaseMark.position.set(ax+.055,0,az+.056);ruler.add(this.cloudBaseMark);
+  this.heightPointer.position.x=ax;
+  // 空気のかたまり：互いに直交する輪で体積の変化を示す。
+  this.parcel=new T.Group();process.add(this.parcel);
+  this.outlineMat=new T.LineBasicMaterial({color:0xddece3,transparent:true,opacity:.48,depthWrite:false});
+  for(let k=0;k<3;k++){
+   const pts=[];for(let i=0;i<80;i++){let a=i*Math.PI*2/80;pts.push(new T.Vector3(Math.cos(a),Math.sin(a),0));}
+   const line=new T.LineLoop(new T.BufferGeometry().setFromPoints(pts),this.outlineMat);
+   if(k===1)line.rotation.x=Math.PI/2;if(k===2)line.rotation.y=Math.PI/2;
+   this.parcel.add(line);
+  }
+  const rand=seeded(1289);
+  // 位置は固定の乱数から生成し、局所的な粒子運動と膨張を別々に表す。
+  const points=(n)=>Array.from({length:n},()=>{let a=rand()*Math.PI*2,u=rand()*2-1,r=Math.cbrt(rand()),s=Math.sqrt(1-u*u);return {x:r*s*Math.cos(a),y:r*u,z:r*s*Math.sin(a),phase:rand()*Math.PI*2,rate:1+rand()*2};});
+  this.vp=points(120);this.dp=points(70);
+  this.vapors=new T.InstancedMesh(new T.SphereGeometry(1,8,6),new T.MeshBasicMaterial({color:0x24c4ff}),this.vp.length);
+  this.drops=new T.InstancedMesh(new T.SphereGeometry(1,12,8),new T.MeshStandardMaterial({color:0xe8f9ff,emissive:0x6b99bc,emissiveIntensity:0.3,roughness:.25,metalness:0}),this.dp.length);
+  this.vapors.frustumCulled=false;this.drops.frustumCulled=false;
+  this.vapors.instanceMatrix.setUsage(T.DynamicDrawUsage);this.drops.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  process.add(this.vapors,this.drops);
+  // 後続の空気を小さな粒子群で表示。上昇側では水滴が増え、下降側では減る。
+  this.streamVapor=new T.InstancedMesh(new T.SphereGeometry(1,7,5),new T.MeshBasicMaterial({color:0x24c4ff}),96);
+  this.streamDrops=new T.InstancedMesh(new T.SphereGeometry(1,8,6),new T.MeshStandardMaterial({color:0xe8f9ff,roughness:.45,emissive:0x41566d,emissiveIntensity:.25}),96);
+  for(const m of [this.streamVapor,this.streamDrops]){m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage);process.add(m);}
+  const sr=seeded(9711);
+  this.streamOffsets=Array.from({length:96},(_,i)=>({delay:.045+(i%16)*.044,dx:(sr()-.5)*.09,dy:(sr()-.5)*.085,z:(sr()-.5)*.55,phase:sr()}));
+  // 水滴の集まりが白く見える現象を、柔らかい半透明の雲として表示。
+  const textureCanvas=document.createElement('canvas');textureCanvas.width=128;textureCanvas.height=128;
+  const ctx=textureCanvas.getContext('2d'),g=ctx.createRadialGradient(60,52,0,64,64,62);
+  g.addColorStop(0,'rgba(255,255,255,0.98)');g.addColorStop(.34,'rgba(248,252,255,0.9)');g.addColorStop(.64,'rgba(223,238,248,0.53)');g.addColorStop(.85,'rgba(210,228,243,0.15)');g.addColorStop(1,'rgba(215,233,246,0)');
+  ctx.fillStyle=g;ctx.fillRect(0,0,128,128);this.cloudTex=new T.CanvasTexture(textureCanvas);
+  if(this.cloudTex.colorSpace!==undefined && T.SRGBColorSpace)this.cloudTex.colorSpace=T.SRGBColorSpace;
+  // 最初の空気と後続の空気は、同じ雲の形・粒子数・濃度ルールを使う。
+  // iPhone・iPad向けに1つの雲を28枚の柔らかい面で表現し、後続は4つまで表示。
+  const cloudSpecs=[];
+  for(let i=0;i<28;i++){
+   const angle=rand()*Math.PI*2,r=Math.sqrt(rand());
+   cloudSpecs.push({x:Math.cos(angle)*r*.37,y:(rand()-.38)*.26,z:Math.sin(angle)*r*.26,sz:.31+rand()*.30,phase:rand()*6.28,reveal:i===0?0:rand()*.32});
+  }
+  const makePuffs=()=>cloudSpecs.map(spec=>{
+   const sprite=new T.Sprite(new T.SpriteMaterial({map:this.cloudTex,color:0xffffff,transparent:true,opacity:0,depthWrite:false}));
+   sprite.visible=false;process.add(sprite);
+   return {...spec,sprite};
+  });
+  this.puffs=makePuffs();
+  this.streamCloudParcels=[.20,.37,.54,.71].map(delay=>({delay,puffs:makePuffs()}));
+  this.streamClouds=this.streamCloudParcels.flatMap(parcel=>parcel.puffs);
+  // 今日の予報を、雲の生成模型とは分けて立体的な天気モデルとして表示。
+  const weather=this.weatherModel=new T.Group();model.add(weather);weather.visible=false;
+  const weatherGround=new T.Mesh(new T.CylinderGeometry(.59,.62,.035,48),new T.MeshStandardMaterial({color:0x315b59,roughness:.87}));
+  weatherGround.position.y=-.022;weather.add(weatherGround);
+  this.sunModel=new T.Group();weather.add(this.sunModel);
+  const sunMat=new T.MeshBasicMaterial({color:0xffd257});
+  const sun=new T.Mesh(new T.SphereGeometry(.235,24,18),sunMat);this.sunModel.add(sun);
+  for(let i=0;i<12;i++){
+   const a=i*Math.PI/6;
+   const ray=new T.Mesh(new T.CylinderGeometry(.025,.025,.115,10),sunMat);
+   ray.position.set(Math.cos(a)*.33,Math.sin(a)*.33,0);
+   ray.rotation.z=a-Math.PI/2;this.sunModel.add(ray);
+  }
+  this.forecastCloud=new T.Group();weather.add(this.forecastCloud);
+  this.forecastCloudMat=new T.MeshStandardMaterial({color:0xeaf4fa,roughness:1,metalness:0});
+  const lobes=[[-.28,0,0,.28,.19,.25],[-.06,.10,-.04,.32,.25,.28],[.23,.025,0,.28,.19,.24],[.02,-.09,.12,.35,.19,.24],[-.13,.13,.13,.24,.23,.21],[.18,.19,-.08,.23,.24,.21],[-.30,-.08,.14,.19,.14,.18],[.35,-.065,.08,.19,.145,.18]];
+  for(const [x,y,z,sx,sy,sz] of lobes){
+   const puff=new T.Mesh(new T.SphereGeometry(1,20,14),this.forecastCloudMat);
+   puff.position.set(x,y,z);puff.scale.set(sx,sy,sz);this.forecastCloud.add(puff);
+  }
+  this.fogModel=new T.Group();weather.add(this.fogModel);
+  for(let i=0;i<13;i++){
+   const sprite=new T.Sprite(new T.SpriteMaterial({map:this.cloudTex,color:0xdcecf4,transparent:true,opacity:.4,depthWrite:false}));
+   sprite.position.set(-.45+(i%5)*.22,.23+Math.floor(i/5)*.14,(i%3-1)*.13);
+   sprite.scale.set(.55,.21,1);this.fogModel.add(sprite);
+  }
+  const rainMat=new T.MeshBasicMaterial({color:0x78d3ff,transparent:true,opacity:.9});
+  const snowMat=new T.MeshBasicMaterial({color:0xf8fcff});
+  this.rainModel=new T.Group();this.snowModel=new T.Group();weather.add(this.rainModel,this.snowModel);
+  this.forecastRain=[];this.forecastSnow=[];
+  const wr=seeded(13841);
+  for(let i=0;i<25;i++){
+   const x=(wr()-.5)*.85,z=(wr()-.5)*.46,phase=wr();
+   const drop=new T.Mesh(new T.CylinderGeometry(.009,.016,.135,7),rainMat);
+   drop.rotation.z=-.15;this.rainModel.add(drop);this.forecastRain.push({mesh:drop,x,z,phase});
+   const flake=new T.Mesh(new T.SphereGeometry(.023,9,7),snowMat);
+   this.snowModel.add(flake);this.forecastSnow.push({mesh:flake,x,z,phase});
+  }
+  this.lightning=new T.Group();weather.add(this.lightning);
+  const boltMat=new T.MeshBasicMaterial({color:0xffd34f});
+  const boltPoints=[[-.04,.83],[.16,.62],[.01,.61],[.19,.38]];
+  for(let i=0;i<boltPoints.length-1;i++){
+   const [x1,y1]=boltPoints[i],[x2,y2]=boltPoints[i+1];
+   const dx=x2-x1,dy=y2-y1;
+   const line=new T.Mesh(new T.BoxGeometry(.055,Math.hypot(dx,dy),.03),boltMat);
+   line.position.set((x1+x2)/2,(y1+y2)/2,.35);line.rotation.z=-Math.atan2(dx,dy);this.lightning.add(line);
+  }
+  this.forecastClock=0;
+  this.lastUI=-100;
+  this.renderModel();
+ },
+ renderModel:function(){
+  const T=this.T,m=this.model,s=state,v=valuesAt(s.t);
+  const baseR=.17+.095*v.rise,cy=yForHeight(v.height),cx=v.x;
+  // マーカー画像の向きに合わせて、90度ずつ調整する。
+  this.alignment.rotation.z=s.angle*Math.PI/180;
+  if(s.flat){m.rotation.x=Math.PI/2;m.position.set(0,0,.035);}
+  else{m.rotation.x=0;m.position.set(0,-.36,.12);}
+  m.scale.setScalar(s.scale);
+  const weatherKind=describeWeather(s.forecastCode).kind;
+  const isForecast=s.mode==='live'&&s.forecastView&&!!weatherKind;
+  this.weatherModel.visible=isForecast;
+  this.process.visible=!isForecast&&(s.mode==='manual'||s.liveReady);
+  if(isForecast){
+   const sunny=weatherKind==='clear'||weatherKind==='partly';
+   const rainy=weatherKind==='rain'||weatherKind==='thunder';
+   this.sunModel.visible=sunny;
+   this.sunModel.position.set(weatherKind==='partly'?-.29:0,weatherKind==='partly'?1.16:.82,-.05);
+   this.forecastCloud.visible=['partly','cloudy','rain','snow','thunder'].includes(weatherKind);
+   this.forecastCloud.position.set(weatherKind==='partly'?.16:0,weatherKind==='partly'?.84:1.04,.06);
+   this.forecastCloudMat.color.setHex(rainy?0x8da4b8:0xeaf4fa);
+   this.fogModel.visible=weatherKind==='fog';
+   this.rainModel.visible=rainy;this.snowModel.visible=weatherKind==='snow';this.lightning.visible=weatherKind==='thunder';
+   const clock=this.forecastClock;
+   if(rainy)for(const p of this.forecastRain){p.mesh.position.set(p.x+.06*Math.sin(clock+p.phase*6.28),.15+.75*(1-((clock*1.05+p.phase)%1)),p.z);}
+   if(weatherKind==='snow')for(const p of this.forecastSnow){p.mesh.position.set(p.x+.08*Math.sin(clock*1.6+p.phase*6.28),.14+.78*(1-((clock*.34+p.phase)%1)),p.z);}
+   return;
+  }
+  if(!this.process.visible)return;
+  this.parcel.position.set(cx,cy,0);this.parcel.scale.set(baseR,baseR*.82,baseR);
+  this.mountainGroup.visible=s.scenario==='mountain';
+  for(const [key,path] of Object.entries(this.flowGuides))path.visible=key===s.scenario+s.flowDir;
+  this.upwindLabel.position.set(-.99*s.flowDir,.085,.38);
+  this.downwindLabel.position.set(.99*s.flowDir,.085,.38);
+  // 後続の空気も同じ条件・同じ経路で移動する。主役の空気より少し先ではなく、後ろに表示。
+  let vaporN=0,dropN=0;
+  const tc=v.c;
+  for(const pt of this.streamOffsets){
+   const q=v.p-pt.delay;if(q<0)continue;
+   const f=flowPoint(s.scenario,q,s.flowDir),thermo=thermoAt(f.height,tc);
+   const isDrop=thermo.condense>pt.phase;
+   if(!isDrop&&!s.vapor)continue;
+   const dot=isDrop?this.streamDrops:this.streamVapor;
+   if(!isDrop&&pt.phase>clamp(Math.sqrt(tc.vaporAmount/20),.16,1))continue;
+   this.tmp.position.set(f.x+pt.dx,yForHeight(f.height)+pt.dy,pt.z);
+   this.tmp.scale.setScalar(isDrop?.015:.009);
+   this.tmp.updateMatrix();dot.setMatrixAt(isDrop?dropN++:vaporN++,this.tmp.matrix);
+  }
+  this.streamVapor.count=vaporN;this.streamDrops.count=dropN;
+  this.streamVapor.visible=s.vapor&&vaporN>0;this.streamDrops.visible=dropN>0;
+  this.streamVapor.instanceMatrix.needsUpdate=true;this.streamDrops.instanceMatrix.needsUpdate=true;
+  // 凝結の進み具合が同じなら、最初・後続の区別なく同じ濃さ・大きさにする。
+  for(const parcel of this.streamCloudParcels){
+   const q=v.p-parcel.delay;
+   if(q<0){renderCloudPuffs(parcel.puffs,0,0,0,s.t);continue;}
+   const f=flowPoint(s.scenario,q,s.flowDir),growth=thermoAt(f.height,tc).cloudGrowth;
+   renderCloudPuffs(parcel.puffs,growth,f.x,yForHeight(f.height),s.t-parcel.delay*(DURATION-3));
+  }
+  this.level.visible=v.c.cloudBase<=MAX_HEIGHT;
+  this.level.position.y=yForHeight(v.c.cloudBase);
+  this.ruler.visible=s.ruler;
+  this.heightPointer.position.y=yForHeight(v.height);
+  this.cloudBaseMark.visible=v.c.cloudBase<=MAX_HEIGHT;
+  this.cloudBaseMark.position.y=yForHeight(v.c.cloudBase);
+  this.level.material.opacity=.52+v.condense*.25;
+
+  // 地表での水蒸気量の違いを強調して模式表示する（実際の分子数ではない）。
+  const initialVaporCount=Math.round(12+108*Math.sqrt(clamp(v.c.vaporAmount/51,0,1)));
+  const vaporCount=Math.round(initialVaporCount*(1-.57*v.condense));
+  this.vapors.visible=s.vapor;
+  this.vapors.count=vaporCount;
+  // 状態の変化の模式表現であり、粒子1個と水滴1個の対応を示すものではない。
+  const update=(mesh,pts,count,radius,drop)=>{
+   for(let i=0;i<count;i++){
+    const p=pts[i],a=s.t*p.rate+p.phase,wiggle=drop?.018:.029;
+    let x=cx+p.x*baseR*1.05+Math.sin(a)*wiggle;
+    let y=cy+p.y*baseR*.83+Math.cos(a*.71)*wiggle;
+    let z=p.z*baseR+Math.sin(a*.53+1)*wiggle;
+    this.tmp.position.set(x,y,z);this.tmp.scale.setScalar(radius*(.85+.25*Math.sin(p.phase)*Math.sin(p.phase)));this.tmp.updateMatrix();mesh.setMatrixAt(i,this.tmp.matrix);
+   }
+   mesh.instanceMatrix.needsUpdate=true;
+  };
+  if(s.vapor)update(this.vapors,this.vp,vaporCount,.010,false);
+  const dropCount=Math.round(this.dp.length*v.condense);
+  this.drops.count=dropCount;this.drops.visible=dropCount>0;
+  if(dropCount)update(this.drops,this.dp,dropCount,.013+.009*v.condense,true);
+  renderCloudPuffs(this.puffs,v.cloudGrowth,cx,cy,s.t);
+ },
+ tick:function(time,delta){
+  if(state.playing&&state.tracked){
+   state.t=Math.min(DURATION,state.t+Math.min(delta||0,100)/1000*state.speed);
+   if(state.t>=DURATION)state.playing=false;
+  }
+  if(state.tracked){this.forecastClock+=Math.min(delta||0,100)/1000;this.renderModel();}
+  if(time-this.lastUI>90){updateUI();this.lastUI=time;}
+ }
+});
+}
+</script>
+</head>
+<body>
+<a-scene id="arScene"
+ mindar-image="imageTargetSrc: https://cdn.jsdelivr.net/gh/hiukim/mind-ar-js@1.2.5/examples/image-tracking/assets/card-example/card.mind; uiScanning: no; uiLoading: no; uiError: no;"
+ color-space="sRGB" renderer="colorManagement: true; alpha: true; antialias: true; precision: mediump;" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false">
+ <a-entity light="type: ambient; color: #ffffff; intensity: 1.35"></a-entity>
+ <a-entity light="type: directional; color: #ffffff; intensity: 1.15" position="-1 2 3"></a-entity>
+ <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+ <a-entity id="target" mindar-image-target="targetIndex: 0"><a-entity cloud-model></a-entity></a-entity>
+</a-scene>
+<header>
+ <div><span>中学2年 理科｜気象・教材②</span><h1>気流と雲の動き</h1></div>
+ <div id="status" role="status">カメラ起動中</div>
+</header>
+<div id="hint">カメラを許可し、テスト用マーカー全体を映してください。</div>
+<section id="panel" aria-label="ARの操作">
+ <div class="panel-top"><div><div id="stage">今日の気象を取得中</div><span id="compactConditions">気温・湿度を取得しています</span></div><button id="togglePanel" aria-expanded="true" type="button">操作を小さく −</button></div>
+ <div id="compactControls"><button id="playSmall" type="button">▶ 再生</button><button id="vaporSmall" type="button">水蒸気：見える</button></div>
+ <div id="details">
+  <div class="mode-switch" role="group" aria-label="教材モード">
+   <button id="liveMode" type="button" aria-pressed="true">今日の気象</button>
+   <button id="manualMode" type="button" aria-pressed="false">自由実験</button>
+  </div>
+  <section class="flow-card" id="flowControls" aria-label="気流を比較する">
+   <h2>気流を選ぶ</h2>
+   <div class="flow-grid" role="group" aria-label="気流の種類">
+    <button type="button" id="flowHorizontal" aria-pressed="false">水平気流 →</button>
+    <button type="button" id="flowRising" aria-pressed="false">上昇気流 ↗</button>
+    <button type="button" id="flowMountain" aria-pressed="true">山越えの風 ⛰</button>
+    <button type="button" id="flowSinking" aria-pressed="false">下降気流 ↘</button>
+   </div>
+   <p id="flowHint">風上で上昇し、山頂を越えると風下で下降する。</p>
+   <button type="button" id="flowDir" class="flow-direction">風の流れ：左 → 右</button>
+   <div class="actions">
+    <button id="play" type="button">▶ 再生</button>
+    <button id="vapor" aria-pressed="true" type="button">水蒸気：見える</button>
+    <button id="reset" type="button">はじめから</button>
+   </div>
+  </section>
+  <section class="weather-card" id="liveCard" aria-label="今日の気象情報">
+   <div class="weather-heading"><strong id="placeName">水戸市（茨城県）</strong><button id="refreshWeather" type="button">↻ 更新</button></div>
+   <div class="weather-data">
+    <div><span>地表付近の気温</span><strong id="liveTemp">—</strong></div>
+    <div><span>相対湿度</span><strong id="liveRH">—</strong></div>
+   </div>
+   <p id="weatherStatus" role="status">気象データを取得しています…</p>
+   <p id="weatherSource"></p>
+   <div class="wind-info"><strong id="weatherWind">地表付近の風：未取得</strong><div id="windNote">参考情報です。気流の種類・方向は実験条件として選びます。</div></div>
+   <p id="livePrediction"></p>
+   <div class="weather-forecast">
+    <span class="small" id="forecastDate">今日の予報</span><span class="small">Open-Meteo</span>
+    <strong id="forecastName">—</strong><span></span>
+    <span id="forecastDetail">今日の最も強い気象現象を表示します。</span>
+   </div>
+   <button id="forecastToggle" class="weather-button" type="button" disabled>今日の予報をARで見る</button>
+   <details id="placeBox" class="place-box">
+    <summary>地域を変更する</summary>
+    <div class="place-buttons"><button id="locate" type="button">現在地の周辺を取得</button><button id="mitoPreset" type="button">水戸市を選ぶ</button></div>
+    <form id="placeForm" class="search-row"><input id="placeInput" placeholder="市区町村（例：つくば）" autocomplete="off" aria-label="地域名"><button type="submit" id="searchPlace">検索</button></form>
+    <p id="searchMessage" role="status">日本の市区町村名で検索できます。</p><div id="searchResults"></div>
+    <p class="weather-credit">現在地はボタンを押して許可した場合のみ使い、約1 kmの概略座標を気象データ取得先へ送ります。現在地は保存しません。検索した地域名で選んだ地域のみ端末に保存します。</p>
+   </details>
+   <p class="weather-credit">気象データ：<a href="https://www.jma.go.jp/bosai/map.html#contents=amedas" target="_blank" rel="noopener">気象庁アメダス</a>（観測値）／ <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>（推定値・予報、<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>、教材用に加工）。地域検索：GeoNames。</p>
+  </section>
+  <div id="simulationControls">
+  <div class="stats" id="airStats">
+   <div class="stat"><label>空気の温度</label><b id="temperature">25.0℃</b></div>
+   <div class="stat"><label>空気の湿度</label><b id="airHumidity">70%</b></div>
+   <div class="stat"><label>地表からの高さ</label><b id="altitude">0 m</b></div>
+  </div>
+  <p id="explanation"></p>
+  <details class="conditions" id="conditionBox">
+   <summary id="conditionSummary">露点・凝結開始高度 <span>確認する</span></summary>
+   <div class="condition-body">
+    <div id="manualInputs">
+    <label class="control-label" for="groundTemp">地表付近の気温 <span class="number-control"><input id="groundTemp" type="number" min="-45" max="50" step=".1" value="25" inputmode="decimal" aria-label="地表付近の気温の数値">℃</span></label>
+    <input id="groundTempRange" class="condition-range" type="range" min="-45" max="50" step=".1" value="25" aria-label="地表付近の気温">
+    <div class="range-minmax"><span>−45℃</span><span>50℃</span></div>
+    <label class="control-label" for="groundRH">地表付近の相対湿度 <span class="number-control"><input id="groundRH" type="number" min="1" max="100" step="1" value="70" inputmode="numeric" aria-label="地表付近の相対湿度の数値">%</span></label>
+    <input id="groundRHRange" class="condition-range" type="range" min="1" max="100" step="1" value="70" aria-label="地表付近の相対湿度">
+    <div class="range-minmax"><span>1%</span><span>100%</span></div>
+    </div>
+    <div class="condition-readout">
+     <div>地表の露点<strong id="dewPoint">19.1℃</strong></div>
+     <div>凝結開始の高度（目安）<strong id="cloudBase">約740 m</strong></div>
+    </div>
+    <p class="condition-result" id="conditionResult"></p>
+    <p class="note" id="conditionNote">地表付近の空気の温度・湿度を使って計算しています。</p>
+   </div>
+  </details>
+  <div class="legend"><span><i class="dot vapor"></i>水蒸気（模式表示）</span><span><i class="dot water"></i>水滴</span><span><i class="dot air"></i>観察する空気のかたまり</span><span style="color:#83eafa">水色矢印：気流の道筋</span><span style="color:#fbe0a0">黄色い線：凝結開始の高さ</span><span id="rulerLegend" style="color:#83eafa">水色の指針：現在の高さ ／ <span style="color:#fbe0a0">黄色い印：凝結開始</span></span></div>
+  <input class="progress" id="timeline" type="range" min="0" max="24" step=".1" value="0" aria-label="アニメーションの進み具合">
+  <div class="steps" id="steps"></div>
+  </div>
+
+  <div class="secondary">
+   <label class="size">拡大 <input id="size" type="range" min=".45" max="2.4" step=".05" value=".60" aria-label="ARモデルの大きさ"><output id="sizeValue">0.60倍</output></label>
+   <button id="orientation" aria-pressed="false" type="button">マーカー：立てて置く</button>
+   <button id="speed" aria-pressed="false" type="button">速度：通常</button>
+   <button id="rotateModel" type="button">向き調整：90°（タップで回転）</button>
+   <button id="rulerToggle" aria-pressed="true" type="button">高さ目盛り：表示</button>
+  </div>
+  <p class="note">気流・山の形・経路は学習用の仮定。最高高度2,000 m、降水・周囲との混合なしとして、下降時は水滴が再び蒸発する簡略モデルです。地上の風向・風速だけで実際の上昇・下降気流は分かりません。予報ARは別に取得した予報を模式表示します。実際の雲や天気を予報するものではありません。白い雲は凝結の進み具合を模式表示し、同じ条件の空気には同じ濃さのルールを使っています（実際の雲の光学的厚さではありません）。粒子数・大きさ・時間も模式表現です。雲は水滴で表示していますが、低温では氷の粒も含まれます。</p>
+  <p class="note"><a class="nav-back" href="./index.html">教材①「雲ができる仕組み」へ戻る</a></p>
+  <details class="note"><summary>計算方法と参考資料</summary>
+   <p>露点：マグヌス式（WMOの係数17.62、243.12）。凝結開始高度：約125 ×（地表気温 − 地表露点）m。飽和前は約1℃/100 m、飽和後は約0.6℃/100 m冷える簡略モデルです。凝結した水滴が空気について移動して再蒸発するものと仮定しています。降水がある場合など、実際の変化は異なります。</p>
+   <p><a href="https://www.jma.go.jp/jma/kids/kids/faq/a3_04.html" target="_blank" rel="noopener">気象庁・はれるんランド</a> ／ <a href="https://www.data.jma.go.jp/sendai/knowledge/kyouiku/yoho/kumo_ws.pdf" target="_blank" rel="noopener">気象庁・雲ができる仕組み</a> ／ <a href="https://www.weather.gov/media/epz/mesonet/CWOP-WMO8.pdf#page=119" target="_blank" rel="noopener">WMO観測ガイド（湿度の式）</a> ／ <a href="https://web.ics.purdue.edu/~dchavas/teaching/interactive/cloud-formation.html" target="_blank" rel="noopener">Purdue University・雲とLCL</a></p>
+  </details>
+ </div>
+</section>
+<script>
+const $=id=>document.getElementById(id);
+const scene=$('arScene'),target=$('target');
+const stepLabels=flowScenarios.mountain.steps;
+stages.forEach((stage,index)=>{
+ const b=document.createElement('button');b.type='button';b.textContent=stepLabels[index];b.title=stage.name;
+ b.addEventListener('click',()=>{state.playing=false;state.t=observationTime(index);refresh();});$('steps').appendChild(b);
+});
+const stepButtons=[...$('steps').children];
+const flowButtons={horizontal:'flowHorizontal',rising:'flowRising',mountain:'flowMountain',sinking:'flowSinking'};
+function updateFlowUI(){
+ for(const [k,id] of Object.entries(flowButtons))$(id).setAttribute('aria-pressed',String(state.scenario===k));
+ $('flowHint').textContent=flowScenarios[state.scenario].hint;
+ $('flowDir').textContent=state.flowDir===1?'風の流れ：左 → 右':'風の流れ：右 → 左';
+}
+for(const [scenario,id] of Object.entries(flowButtons))$(id).onclick=()=>{
+ state.scenario=scenario;state.t=0;state.playing=false;state.forecastView=false;
+ updateFlowUI();refresh();
+};
+$('flowDir').onclick=()=>{state.flowDir*=-1;state.t=0;state.playing=false;updateFlowUI();refresh();};
+updateFlowUI();
+function status(message,kind=''){$('status').textContent=message;$('status').className=kind;}
+function hint(message){$('hint').textContent=message;$('hint').hidden=!message;}
+updateUI=function(){
+ const v=valuesAt(state.t),stage=stageInfo(v,state.t);
+ const isLive=state.mode==='live', ready=!isLive||state.liveReady, forecastView=isLive&&state.forecastView&&!!describeWeather(state.forecastCode).kind;
+ $('stage').textContent=forecastView?'今日の予報：'+describeWeather(state.forecastCode).label:!ready?'気象情報を取得する':stage.name;
+ $('temperature').textContent=ready?v.temp.toFixed(1)+'℃':'—';
+ $('airHumidity').textContent=ready?Math.round(v.rh)+'%':'—';
+ $('altitude').textContent=ready?Math.round(v.height/10)*10+' m':'—';
+ $('explanation').textContent=ready?stage.description:'上の地域設定で最新の気温・湿度を取得してください。取得できないときは自由実験で観察できます。';
+ $('compactConditions').textContent=forecastView?'予報の天気（模式表示）':!ready?'気温・湿度：未取得':flowScenarios[state.scenario].label+' ｜ '+v.temp.toFixed(1)+'℃・'+Math.round(v.rh)+'% / '+Math.round(v.height/10)*10+' m';
+ $('rulerToggle').textContent='高さ目盛り：'+(state.ruler?'表示':'非表示');
+ $('rulerToggle').setAttribute('aria-pressed',String(state.ruler));
+ $('rulerLegend').hidden=!state.ruler;
+ $('dewPoint').textContent=ready?v.c.dew.toFixed(1)+'℃':'—';
+ $('cloudBase').textContent=!ready?'—':v.c.cloudBase===0?'地表付近':'約'+Math.round(v.c.cloudBase/10)*10+' m';
+ $('conditionResult').textContent=!ready?'気象データを取得すると計算します。':v.c.cloudBase>MAX_HEIGHT?'2,000 mまで上昇しても飽和しない条件。':v.c.cloudBase===0?'地表付近ですでに飽和。さらに上昇し冷えると凝結が始まります。':'空気がこの高さを超えて冷えると凝結が始まる条件。';
+ stepButtons.forEach((b,i)=>{b.disabled=!ready;b.textContent=flowScenarios[state.scenario].steps[i];b.title=b.textContent;});
+ $('play').disabled=!ready;$('reset').disabled=!ready;$('timeline').disabled=!ready;
+ $('playSmall').disabled=!forecastView&&!ready;
+ $('vaporSmall').disabled=forecastView||!ready;$('vapor').disabled=!ready;
+ $('timeline').value=state.t;
+ stepButtons.forEach((b,i)=>{b.classList.toggle('current',i===v.stage);if(i===v.stage)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');});
+ const playText=state.playing?'Ⅱ 一時停止':state.t>=DURATION?'▶ もう一度':'▶ 再生';
+ $('play').textContent=playText;$('playSmall').textContent=forecastView?'雲の生成に戻る':playText;
+ const vaporText='水蒸気：'+(state.vapor?'見える':'見えない');
+ ['vapor','vaporSmall'].forEach(id=>{$(id).textContent=vaporText;$(id).setAttribute('aria-pressed',String(state.vapor));});
+};
+function refresh(){
+ const entity=target.querySelector('[cloud-model]');
+ if(entity&&entity.components&&entity.components['cloud-model']&&entity.components['cloud-model'].model)entity.components['cloud-model'].renderModel();
+ updateUI();
+}
+function play(){
+ if(state.forecastView){toggleForecast();return;}
+ if(state.mode==='live'&&!state.liveReady)return;
+ if(state.t>=DURATION)state.t=0;
+ state.playing=!state.playing;
+ if(!state.tracked&&state.playing)hint('マーカーを認識すると再生が始まります。');
+ updateUI();
+}
+function vapor(){state.vapor=!state.vapor;refresh();}
+$('play').onclick=play;$('playSmall').onclick=play;
+$('vapor').onclick=vapor;$('vaporSmall').onclick=vapor;
+$('reset').onclick=()=>{state.playing=false;state.t=0;refresh();};
+$('timeline').addEventListener('input',e=>{state.t=Number(e.target.value);state.playing=false;refresh();});
+$('size').addEventListener('input',e=>{state.scale=Number(e.target.value);$('sizeValue').textContent=state.scale.toFixed(2)+'倍';refresh();});
+$('orientation').onclick=()=>{state.flat=!state.flat;$('orientation').textContent=state.flat?'マーカー：床・机に置く':'マーカー：立てて置く';$('orientation').setAttribute('aria-pressed',String(state.flat));refresh();};
+$('rulerToggle').onclick=()=>{state.ruler=!state.ruler;refresh();};
+$('rotateModel').onclick=()=>{state.angle=(state.angle+90)%360;$('rotateModel').textContent='向き調整：'+state.angle+'°（タップで回転）';refresh();};
+function setCondition(key,raw){
+ if(String(raw).trim()===''||!Number.isFinite(Number(raw)))return;
+ let value=Number(raw);
+ if(state.mode!=='manual')return;
+ if(key==='groundTemp')value=Math.round(clamp(value,-45,50)*10)/10;
+ else value=Math.round(clamp(value,1,100));
+ state[key]=value;state.playing=false;manualValues={temp:state.groundTemp,rh:state.groundRH};
+ $(key).value=value;$(key+'Range').value=value;
+ refresh();
+}
+['groundTemp','groundRH'].forEach(key=>{
+ $(key+'Range').addEventListener('input',e=>setCondition(key,e.target.value));
+ $(key).addEventListener('change',e=>{if(e.target.value==='')e.target.value=state[key];setCondition(key,e.target.value);});
+ $(key).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}});
+});
+$('speed').onclick=()=>{state.speed=state.speed===1?.5:1;$('speed').textContent=state.speed===1?'速度：通常':'速度：ゆっくり';$('speed').setAttribute('aria-pressed',String(state.speed!==1));};
+$('togglePanel').onclick=()=>{let hidden=$('panel').classList.toggle('collapsed');$('togglePanel').textContent=hidden?'操作を開く ＋':'操作を小さく −';$('togglePanel').setAttribute('aria-expanded',String(!hidden));};
+let hasFound=false;
+scene.addEventListener('arReady',()=>{if(!state.tracked){status('マーカーを探しています');hint('マーカー全体を映してください。');}});
+scene.addEventListener('arError',()=>{status('AR起動エラー','error');hint('Safariのカメラ許可と通信環境を確認して、ページを再読み込みしてください。');});
+target.addEventListener('targetFound',()=>{state.tracked=true;status('マーカー認識中','ok');hint(hasFound||state.playing?'':'認識できました！ 下の再生ボタンを押してください。');hasFound=true;setTimeout(()=>{if(state.tracked)hint('');},3000);refresh();});
+target.addEventListener('targetLost',()=>{state.tracked=false;status('マーカーを探しています');hint('マーカーが見える位置に戻ると、続きから観察できます。');});
+// 取得前は観測値を表示せず、失敗した場合は推定値か自由実験を明示する。
+const DEFAULT_PLACE={name:'水戸市（茨城県）',lat:36.37,lon:140.47};
+const placeKey='cloudArWeatherPlace_v1';
+function validPlace(p){return p&&typeof p.name==='string'&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&p.lat>=24&&p.lat<=46&&p.lon>=122&&p.lon<=146;}
+function loadPlace(){try{const p=JSON.parse(localStorage.getItem(placeKey));return validPlace(p)?p:DEFAULT_PLACE;}catch{return DEFAULT_PLACE;}}
+let place=loadPlace(),weatherRecord=null,forecastRecord=null,manualValues=null,loading=false,weatherSeq=0,searchSeq=0;
+const windDirections=['北','北北東','北東','東北東','東','東南東','南東','南南東','南','南南西','南西','西南西','西','西北西','北西','北北西'];
+function windDirectionName(degrees){return typeof degrees==='number'&&Number.isFinite(degrees)&&degrees>=0&&degrees<=360?windDirections[Math.round(degrees/22.5)%16]:null;}
+function windFromAmedas(record){
+ const speed=normalObservation(record,'wind'),dir=normalObservation(record,'windDirection');
+ if(typeof speed!=='number'||speed<0)return null;
+ return {speed,dir:Number.isInteger(dir)&&dir>=1&&dir<=16?windDirections[dir%16]:dir===0?'静穏':null};
+}
+function windFromModel(c){
+ const speed=c?.wind_speed_10m;if(typeof speed!=='number'||!Number.isFinite(speed)||speed<0)return null;
+ return {speed,dir:windDirectionName(c.wind_direction_10m)};
+}
+function windLabel(w){
+ if(!w)return '地表付近の風：未取得';
+ if(w.speed<=.2||w.dir==='静穏')return '地表付近の風：静穏 '+w.speed.toFixed(1)+' m/s';
+ return '地表付近の風：'+(w.dir?w.dir+'から':'風向不明')+' '+w.speed.toFixed(1)+' m/s';
+}
+function validWeather(temp,rh){return typeof temp==='number'&&Number.isFinite(temp)&&temp>=-45&&temp<=50&&typeof rh==='number'&&Number.isFinite(rh)&&rh>=1&&rh<=100;}
+function setWeatherStatus(text,error=false){$('weatherStatus').textContent=text;$('weatherStatus').setAttribute('data-error',String(error));}
+function applyValues(temp,rh){
+ state.groundTemp=Math.round(temp*10)/10;state.groundRH=Math.round(rh);
+ for(const [key,value] of [['groundTemp',state.groundTemp],['groundRH',state.groundRH]]){$(key).value=value;$(key+'Range').value=value;}
+ state.t=0;state.playing=false;
+}
+function dateLabel(str){if(typeof str!=='string'||!str)return '時刻不明';return str.slice(0,16).replace('T',' ').replace(/-/g,'/');}
+function predText(temp,rh){
+ const lcl=125*Math.max(0,temp-dewPoint(temp,rh));
+ if(lcl===0)return '地表付近ですでに飽和する条件';
+ if(lcl>MAX_HEIGHT)return '2,000 mまで上昇しても凝結しない条件';
+ return '凝結開始の目安：約'+Math.round(lcl/10)*10+' m';
+}
+function updateModeUI(){
+ const live=state.mode==='live',view=live&&state.forecastView;
+ $('liveMode').setAttribute('aria-pressed',String(live));$('manualMode').setAttribute('aria-pressed',String(!live));
+ $('liveCard').hidden=!live;$('simulationControls').hidden=view;$('flowControls').hidden=view;
+ $('manualInputs').hidden=live;
+ $('conditionSummary').textContent=live?'露点・凝結開始高度（計算値）':'地表の気温・湿度を変更';
+ $('conditionNote').textContent=live?'取得した地表付近の気温・湿度から計算。自由実験では条件を変更できます。':'気温・湿度を変えると今の高さでのAR表示にすぐ反映されます。';
+ $('forecastToggle').disabled=!forecastRecord||!describeWeather(forecastRecord.code).kind;
+ $('forecastToggle').textContent=view?'雲の生成シミュレーションに戻る':'今日の予報をARで見る';
+ $('forecastToggle').setAttribute('aria-pressed',String(view));
+ refresh();
+}
+function setMode(mode){
+ if(state.mode===mode)return;
+ state.mode=mode;state.forecastView=false;state.playing=false;
+ if(mode==='manual'){
+  if(!manualValues)manualValues=weatherRecord?{temp:weatherRecord.temp,rh:weatherRecord.rh}:{temp:25,rh:70};
+  applyValues(manualValues.temp,manualValues.rh);$('conditionBox').open=true;
+ }else if(weatherRecord){applyValues(weatherRecord.temp,weatherRecord.rh);}
+ updateModeUI();
+}
+function toggleForecast(){
+ if(!forecastRecord||!describeWeather(forecastRecord.code).kind||state.mode!=='live')return;
+ state.forecastView=!state.forecastView;state.playing=false;updateModeUI();
+}
+$('liveMode').onclick=()=>setMode('live');$('manualMode').onclick=()=>setMode('manual');$('forecastToggle').onclick=toggleForecast;
+async function fetchData(url,type='json',timeout=11000){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
+ try{
+  const r=await fetch(url,{signal:controller.signal,cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  return await (type==='text'?r.text():r.json());
+ }finally{clearTimeout(timer);}
+}
+function approxKm(a,b,c,d){const x=(d-b)*Math.PI/180*Math.cos((a+c)*Math.PI/360),y=(c-a)*Math.PI/180;return 6371*Math.hypot(x,y);}
+function stationCoord(a){return Array.isArray(a)&&a.length>=2&&Number.isFinite(a[0])&&Number.isFinite(a[1])?a[0]+a[1]/60:NaN;}
+function normalObservation(record,key){const item=record?.[key];return Array.isArray(item)&&item[1]===0&&typeof item[0]==='number'&&Number.isFinite(item[0])?item[0]:null;}
+function jstDate(date){
+ const time=new Date(date.getTime()+9*3600000);return time.toISOString().slice(0,10);
+}
+function parseJmaTime(raw,now=new Date()){
+ const m=String(raw).trim().match(/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\+09:00)?$/);
+ if(!m)throw new Error('観測時刻不明');
+ const stamp=m.slice(1,7).join(''),iso=m[1]+'-'+m[2]+'-'+m[3]+'T'+m[4]+':'+m[5]+':'+m[6]+'+09:00';
+ const ms=Date.parse(iso);
+ if(!Number.isFinite(ms)||now.getTime()-ms>3*3600000||ms-now.getTime()>600000||iso.slice(0,10)!==jstDate(now))throw new Error('本日の新しい観測がありません');
+ return {stamp,time:iso};
+}
+function nearestObservation(stations,map,p,time){
+ let best=null;
+ for(const [id,record] of Object.entries(map||{})){
+  const temp=normalObservation(record,'temp'),rh=normalObservation(record,'humidity'),station=stations?.[id];
+  if(!station||!validWeather(temp,rh))continue;
+  const lat=stationCoord(station.lat),lon=stationCoord(station.lon);
+  if(!Number.isFinite(lat)||!Number.isFinite(lon))continue;
+  const distance=approxKm(p.lat,p.lon,lat,lon);
+  if(distance<=60&&(!best||distance<best.distance))best={temp,rh,distance,name:station.kjName||station.enName||id,time,source:'amedas',wind:windFromAmedas(record)};
+ }
+ if(!best)throw new Error('近くに正常な気温・湿度の観測値なし');
+ return best;
+}
+// JMAブラウザ公開用データ（固定の正式APIではないため、取得不可の場合は推定値にフォールバック）。
+async function getAmedas(p){
+ const root='https://www.jma.go.jp/bosai/amedas';
+ const [text,stations]=await Promise.all([fetchData(root+'/data/latest_time.txt','text',7500),fetchData(root+'/const/amedastable.json','json',7500)]);
+ const parsed=parseJmaTime(text);
+ const map=await fetchData(root+'/data/map/'+parsed.stamp+'.json','json',7500);
+ return nearestObservation(stations,map,p,parsed.time);
+}
+function parseForecast(data,now=new Date()){
+ const c=data?.current, daily=data?.daily;
+ const current=validWeather(c?.temperature_2m,c?.relative_humidity_2m)&&typeof c.time==='string'&&c.time.slice(0,10)===jstDate(now)?
+ {temp:c.temperature_2m,rh:c.relative_humidity_2m,time:c.time,source:'model',wind:windFromModel(c)}:null;
+ const i=Array.isArray(daily?.time)?daily.time.indexOf(jstDate(now)):-1;
+ let forecast=null;
+ if(i>=0&&Number.isInteger(daily.weather_code?.[i])&&describeWeather(daily.weather_code[i]).kind){
+  forecast={date:daily.time[i],code:daily.weather_code[i],max:daily.temperature_2m_max?.[i],min:daily.temperature_2m_min?.[i],pop:daily.precipitation_probability_max?.[i]};
+ }
+ if(!current&&!forecast)throw new Error('今日の値がありません');
+ return {current,forecast};
+}
+async function getForecast(p){
+ const q=new URLSearchParams({latitude:p.lat.toFixed(2),longitude:p.lon.toFixed(2),current:'temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m',wind_speed_unit:'ms',daily:'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',forecast_days:'1',timezone:'Asia/Tokyo',temperature_unit:'celsius'});
+ return parseForecast(await fetchData('https://api.open-meteo.com/v1/forecast?'+q.toString()));
+}
+function renderWeatherCard(){
+ $('placeName').textContent=place.name;
+ $('liveTemp').textContent=weatherRecord?weatherRecord.temp.toFixed(1)+'℃':'—';
+ $('liveRH').textContent=weatherRecord?Math.round(weatherRecord.rh)+'%':'—';
+ $('weatherSource').textContent=!weatherRecord?'':weatherRecord.source==='amedas'?'気象庁アメダス '+weatherRecord.name+'（約'+weatherRecord.distance.toFixed(1)+'km先）の観測値｜'+dateLabel(weatherRecord.time)+' JST':'Open-Meteoの現在の推定値（観測値ではありません）｜'+dateLabel(weatherRecord.time)+' JST';
+ $('livePrediction').textContent=weatherRecord?predText(weatherRecord.temp,weatherRecord.rh):'';
+ $('weatherWind').textContent=windLabel(weatherRecord?.wind);
+ $('windNote').textContent=(weatherRecord?.wind?(weatherRecord.source==='amedas'?'同じ観測所での観測値。':'Open-Meteoの推定値。'):'風向・風速は未取得。')+' 気流の種類・向きは実験条件として選びます。';
+ $('forecastDate').textContent=forecastRecord?forecastRecord.date.replace(/-/g,'/')+' の予報':'今日の予報';
+ $('forecastName').textContent=forecastRecord?describeWeather(forecastRecord.code).label:'—';
+ if(forecastRecord){
+  const parts=[];if(Number.isFinite(forecastRecord.max)&&Number.isFinite(forecastRecord.min))parts.push('最高 '+forecastRecord.max.toFixed(1)+'℃ / 最低 '+forecastRecord.min.toFixed(1)+'℃');
+  if(Number.isFinite(forecastRecord.pop))parts.push('最大1時間降水確率 '+forecastRecord.pop+'%');
+  parts.push('1日の最も強い気象現象');
+  $('forecastDetail').textContent=parts.join(' ｜ ');
+ }else $('forecastDetail').textContent=loading?'予報を取得中…':'予報を取得できませんでした。';
+}
+async function loadWeather(next=place,save=false){
+ if(!validPlace(next))return;
+ const seq=++weatherSeq;place=next;loading=true;weatherRecord=null;forecastRecord=null;
+ state.liveReady=false;state.forecastCode=null;state.forecastView=false;if(state.mode==='live')state.playing=false;
+ if(save)try{localStorage.setItem(placeKey,JSON.stringify(next));}catch{}
+ $('refreshWeather').disabled=true;$('refreshWeather').textContent='取得中';
+ renderWeatherCard();setWeatherStatus('今日の気温・湿度と予報を取得しています…');updateModeUI();
+ const forecastPromise=getForecast(next).catch(()=>({current:null,forecast:null}));
+ const observationPromise=getAmedas(next).catch(()=>null);
+ const [f,obs]=await Promise.all([forecastPromise,observationPromise]);
+ if(seq!==weatherSeq)return;
+ loading=false;weatherRecord=obs||f.current||null;forecastRecord=f.forecast||null;
+ state.liveReady=!!weatherRecord;state.forecastCode=forecastRecord?.code??null;
+ if(state.mode==='live'&&weatherRecord)applyValues(weatherRecord.temp,weatherRecord.rh);
+ renderWeatherCard();
+ if(obs)setWeatherStatus('最新の観測値を取得しました。再生して雲のでき方を観察しよう。');
+ else if(weatherRecord)setWeatherStatus('アメダスの観測値を取得できないため、現在の推定値を使用しています。');
+ else setWeatherStatus('気温・湿度を取得できませんでした。通信環境を確認して更新するか、自由実験を使ってください。',true);
+ $('refreshWeather').disabled=false;$('refreshWeather').textContent='↻ 更新';updateModeUI();
+}
+$('refreshWeather').onclick=()=>loadWeather(place);
+$('mitoPreset').onclick=()=>{$('placeBox').open=false;loadWeather(DEFAULT_PLACE,true);};
+$('locate').onclick=()=>{
+ if(!navigator.geolocation){$('searchMessage').textContent='現在地機能が使えません。市区町村名で検索してください。';return;}
+ $('locate').disabled=true;$('searchMessage').textContent='現在地の許可を確認しています…';
+ navigator.geolocation.getCurrentPosition(pos=>{
+  $('locate').disabled=false;
+  const lat=Math.round(pos.coords.latitude*100)/100,lon=Math.round(pos.coords.longitude*100)/100;
+  const p={name:'現在地周辺',lat,lon};
+  if(!validPlace(p)){$('searchMessage').textContent='この教材は日本国内向けです。市区町村名で検索してください。';return;}
+  $('placeBox').open=false;loadWeather(p,false);
+ },()=>{$('locate').disabled=false;$('searchMessage').textContent='現在地を取得できませんでした。Safariの位置情報許可を確認するか、市区町村名で検索してください。';},{enableHighAccuracy:false,timeout:12000,maximumAge:300000});
+};
+$('placeForm').addEventListener('submit',async e=>{
+ e.preventDefault();const name=$('placeInput').value.trim();
+ if(name.length<2){$('searchMessage').textContent='市区町村名を2文字以上入力してください。';return;}
+ const seq=++searchSeq;$('searchPlace').disabled=true;$('searchMessage').textContent='地域を検索しています…';$('searchResults').replaceChildren();
+ try{
+  const q=new URLSearchParams({name,count:'8',language:'ja',countryCode:'JP',format:'json'});
+  const data=await fetchData('https://geocoding-api.open-meteo.com/v1/search?'+q.toString());
+  if(seq!==searchSeq)return;
+  const results=Array.isArray(data.results)?data.results:[];
+  for(const r of results){
+   const p={name:r.name+(r.admin1?'（'+r.admin1+'）':''),lat:r.latitude,lon:r.longitude};
+   if(!validPlace(p))continue;
+   const btn=document.createElement('button');btn.type='button';btn.textContent=p.name;
+   btn.onclick=()=>{$('placeBox').open=false;$('searchResults').replaceChildren();loadWeather(p,true);};$('searchResults').appendChild(btn);
+  }
+  $('searchMessage').textContent=$('searchResults').children.length?'正しい地域を選んでください。':'見つかりません。市名を短くするかローマ字でも検索できます。';
+ }catch{if(seq===searchSeq)$('searchMessage').textContent='検索できませんでした。通信環境を確認してください。';}
+ finally{if(seq===searchSeq)$('searchPlace').disabled=false;}
+});
+updateModeUI();
+loadWeather(place);
+
+updateUI();
+setTimeout(()=>{if(!hasFound&&$('status').textContent==='カメラ起動中')hint('起動には時間がかかる場合があります。カメラ使用を許可してください。');},12000);
+if(!window.AFRAME){status('読み込みエラー','error');hint('ARライブラリを読み込めませんでした。通信環境を確認してください。');}
+</script>
+</body>
+</html>
